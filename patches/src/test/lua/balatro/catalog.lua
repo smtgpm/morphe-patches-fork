@@ -28,14 +28,20 @@ function create_UIBox_buttons()
     return {nodes = {button('discard_button', 'Discard'), button('play_button', 'Play')}}
 end
 
-load_mod('mods')
-load_mod('gameplay')
 local F = G.FUNCS
 local detail
 function F.change_tab(e)
     local tab = e.config.ref_table
     detail = tab.tab_definition_function(tab.tab_definition_function_args)
 end
+
+local back = {config = {id = 'overlay_menu_back_button', button = 'options'}}
+G.OVERLAY_MENU = {get_UIE_by_ID = function(_, id)
+    assert(id == back.config.id)
+    return back
+end}
+load_mod('mods')
+load_mod('gameplay')
 
 local ids = {}
 for _, row in ipairs(G.UIDEF.morphe_mods().nodes) do
@@ -44,11 +50,18 @@ for _, row in ipairs(G.UIDEF.morphe_mods().nodes) do
             F.morphe_mod_details{config = button}
             assert(detail.nodes[1].nodes[1].config.text == button.label[1])
             assert(not F.morphe_enabled(button.id))
+            assert(back.config.button == 'morphe_mod_list')
+            F[back.config.button]()
+            assert(detail.nodes[1].nodes[1].id == 'last_hand')
+            assert(back.config.button == 'options' and back.config.id == 'overlay_menu_back_button')
             ids[#ids + 1] = button.id
         end
     end
 end
 assert(#ids == 12)
+F.morphe_mod_details{config = {id = 'easy'}}
+F.change_tab{UIBox = G.OVERLAY_MENU, config = {ref_table = {tab_definition_function = noop}}}
+assert(back.config.button == 'options' and back.config.id == 'overlay_menu_back_button')
 local options = G.SETTINGS.morphe_mods
 options.easy.dollars = 100
 for mask = 0, 2 ^ #ids - 1 do

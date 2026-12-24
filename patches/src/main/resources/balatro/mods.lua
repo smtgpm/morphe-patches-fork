@@ -220,8 +220,19 @@ local function details(mod)
     for _, option in ipairs(mod.options or {}) do
         nodes[#nodes + 1] = option_control(option, values)
     end
-    nodes[#nodes + 1] = UIBox_button{label = {'Back to Mods'}, button = 'morphe_mod_list', minw = 4, minh = 0.7}
     return page(nodes)
+end
+
+-- A tab change also closes the details page when the player goes straight to another tab.
+local change_tab = G.FUNCS.change_tab
+G.FUNCS.change_tab = function(e)
+    local menu = e and e.UIBox
+    local back = menu and menu.morphe_back
+    if back then
+        back.config.id, back.config.button = 'overlay_menu_back_button', 'options'
+        menu.morphe_back = nil
+    end
+    return change_tab(e)
 end
 
 local function show(definition, mod)
@@ -236,7 +247,15 @@ end
 
 G.FUNCS.morphe_mod_details = function(e)
     for _, mod in ipairs(mods) do
-        if mod.id == e.config.id then show(details, mod) return end
+        if mod.id == e.config.id then
+            show(details, mod)
+            local menu = G.OVERLAY_MENU
+            local back = menu:get_UIE_by_ID('overlay_menu_back_button')
+            -- The normal Back ID pops a controller layer. Details stay within the same overlay.
+            back.config.id, back.config.button = 'morphe_back', 'morphe_mod_list'
+            menu.morphe_back = back
+            return
+        end
     end
 end
 
