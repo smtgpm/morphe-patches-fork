@@ -56,7 +56,12 @@ class SaveTransferPatchTest {
                     .bufferedReader().use { it.readText() }
                 assertEquals(1, ui.split("label = 'Saves'").size - 1)
                 assertEquals(1, ui.split("label = 'Mods'").size - 1)
-                assertTrue("G.FUNCS.morphe_action_label = function" in ui)
+                val entryPoint = apk.getInputStream(apk.getEntry("assets/main.lua"))
+                    .bufferedReader().use { it.readText() }
+                assertTrue("G.FUNCS.morphe_action_label = function" in entryPoint)
+                assertTrue("G.FUNCS.morphe_shop_card = function" in entryPoint)
+                assertTrue("G.FUNCS.morphe_enabled('scoring')" in entryPoint)
+                assertTrue("G.FUNCS.morphe_enabled('seed')" in ui)
                 assertTrue(apk.getEntry("assets/morphe-last-hand.png").size > 0)
                 assertTrue("G.FUNCS.morphe_export = function" in ui)
                 assertTrue("G.FUNCS.morphe_import = function" in ui)
