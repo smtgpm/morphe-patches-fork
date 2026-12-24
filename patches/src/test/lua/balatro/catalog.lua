@@ -6,7 +6,7 @@ local function load_mod(name) dofile(resources .. name .. '.lua') end
 
 G = {
     UIDEF = {}, UIT = {}, C = {WHITE = {}, GREEN = {}, BLUE = {}},
-    SETTINGS = {}, ASSET_ATLAS = {}, FILE_HANDLER = {}, save_settings = noop,
+    STAGES = {RUN = 1}, FILES = {}, SETTINGS = {profile = 1}, ASSET_ATLAS = {}, FILE_HANDLER = {}, save_settings = noop,
     FUNCS = {set_button_pip = noop, toggle_shop = noop}, GAME = {used_jokers = {}, banned_keys = {}, starting_params = {}},
     P_CENTER_POOLS = {Joker = {{key = 'j_joker', unlocked = true}}},
     P_CENTERS = {j_joker = {set = 'Joker', unlocked = true}},
@@ -40,6 +40,18 @@ G.OVERLAY_MENU = {get_UIE_by_ID = function(_, id)
     assert(id == back.config.id)
     return back
 end}
+local pixels = 0
+love.image = {newImageData = function(width, height)
+    return {setPixel = function(_, x, y)
+        assert(x >= 0 and x < width and y >= 0 and y < height)
+        pixels = pixels + 1
+    end}
+end}
+love.graphics.newImage = function() return {setFilter = noop, getDimensions = function() return 20, 10 end} end
+function Sprite() return {states = {collide = {}}} end
+load_mod('content')
+load_mod('grove_art')
+load_mod('grove')
 load_mod('mods')
 load_mod('gameplay')
 
@@ -48,7 +60,7 @@ for _, row in ipairs(G.UIDEF.morphe_mods().nodes) do
     for _, button in ipairs(row.nodes) do
         if button.id then
             F.morphe_mod_details{config = button}
-            assert(detail.nodes[1].nodes[1].config.text == button.label[1])
+            assert(button.label[1]:find(detail.nodes[1].nodes[1].config.text, 1, true))
             assert(not F.morphe_enabled(button.id))
             assert(back.config.button == 'morphe_mod_list')
             F[back.config.button]()
@@ -58,7 +70,7 @@ for _, row in ipairs(G.UIDEF.morphe_mods().nodes) do
         end
     end
 end
-assert(#ids == 12)
+assert(#ids == 13)
 F.morphe_mod_details{config = {id = 'easy'}}
 F.change_tab{UIBox = G.OVERLAY_MENU, config = {ref_table = {tab_definition_function = noop}}}
 assert(back.config.button == 'options' and back.config.id == 'overlay_menu_back_button')
@@ -109,3 +121,49 @@ options.last_hand.enabled = false
 F.morphe_action_label(label)
 assert(label.config.ref_table.current == 'Play')
 print('Catalog toggles, starting values, shop holds, Handy and LastHand passed')
+
+local content = G.MORPHE_CONTENT
+local pack = content.packs.pocket_grove
+local game = {round = 1, used_jokers = {}}
+G.GAME = game
+content.start(game, false)
+assert(pixels > 0 and game.morphe_content.pocket_grove == 1)
+assert(content.compatible(game) and content.compatible({}))
+assert(not content.compatible{morphe_content = {pocket_grove = 2}})
+assert(not content.compatible{morphe_content = {unknown = 1}})
+function get_pack() return {key = 'base'} end
+assert(content.shop_pack(1) == 'base' and content.shop_pack(2) == pack.booster)
+assert(content.choice(pack.booster, 1) == 'j_morphe_mossling')
+assert(content.choice(pack.booster, 2) == 'c_morphe_sun_dew')
+
+-- Changing settings must not strand a saved run or add content to a vanilla checkpoint.
+options.pocket_grove.enabled = false
+content.start(game, true)
+assert(G.P_CENTERS.j_morphe_mossling)
+local function mossling()
+    return {config = {center_key = 'j_morphe_mossling'}, ability = {mult = 4, eternal = true},
+        set_sprites = noop, set_cost = noop, juice_up = noop}
+end
+local left, right = mossling(), mossling()
+G.jokers = {cards = {left, right}}
+local dew = content.cards.c_morphe_sun_dew.use
+dew()
+assert(left.config.center_key == 'j_morphe_bloomhorn' and left.ability.mult == 12)
+assert(left.ability.eternal and right.ability.mult == 4)
+dew()
+local dollars
+function ease_dollars(value) dollars = value end
+dew()
+assert(dollars == 6 and right.ability.mult == 12)
+content.start({}, false)
+assert(not G.P_CENTERS.j_morphe_bloomhorn)
+options.pocket_grove.enabled = true
+content.start({}, true)
+assert(not G.P_CENTERS.p_morphe_grove)
+F.morphe_mod_details{config = {id = pack.id}}
+local toggle = detail.nodes[#detail.nodes]
+options.pocket_grove.enabled = false
+F.morphe_backup_content = function() error('write failed') end
+toggle.callback()
+assert(options.pocket_grove.enabled)
+print('Pocket Grove registration, checkpoint isolation, evolution and backup failure passed')

@@ -407,7 +407,7 @@ All modifications made by Morphe, along with their dates, can be found in the Gi
 
 ## Balatro
 
-See the [Balatro mod guide](docs/balatro-mods.md) for all 12 mods and their in-game controls.
+See the [Balatro mod guide](docs/balatro-mods.md) for the 12 individual mods, Pocket Grove and their in-game controls.
 
 ## Contributing
 

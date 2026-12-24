@@ -91,6 +91,11 @@ local mods = {
     }}
 }
 
+local packs = {}
+for _, pack in pairs(G.MORPHE_CONTENT.packs) do packs[#packs + 1] = pack end
+table.sort(packs, function(a, b) return a.id < b.id end)
+for _, pack in ipairs(packs) do mods[#mods + 1] = pack end
+
 local function settings(mod)
     G.SETTINGS.morphe_mods = G.SETTINGS.morphe_mods or {}
     local values = G.SETTINGS.morphe_mods[mod.id]
@@ -205,14 +210,51 @@ local function option_control(option, values)
     }}
 end
 
+local function pack_preview(pack)
+    local atlas = G.MORPHE_CONTENT.atlas(pack)
+    local nodes = {}
+    local width = math.min(1.6, 10 / #pack.cards)
+    for _, card in ipairs(pack.cards) do
+        local sprite = Sprite(0, 0, width, width * atlas.py / atlas.px, atlas, card.center.pos)
+        sprite.states.collide.can = false
+        nodes[#nodes + 1] = {n = G.UIT.C, config = {align = 'cm'}, nodes = {
+            {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.O, config = {object = sprite}}}},
+            line(card.name, 0.3)
+        }}
+    end
+    return {n = G.UIT.R, config = {align = 'cm', padding = 0.2}, nodes = nodes}
+end
+
 local function details(mod)
     local values = settings(mod)
     local nodes = {line(mod.name, 0.55)}
     for _, text in ipairs(mod.description) do nodes[#nodes + 1] = line(text, 0.36) end
-    nodes[#nodes + 1] = preview(mod.preview)
+    nodes[#nodes + 1] = mod.booster and pack_preview(mod) or preview(mod.preview)
+    local status
+    if mod.booster then
+        local active = G.GAME and G.GAME.morphe_content
+        local run = G.FILES[G.SETTINGS.profile .. '/save.jkr']
+        status = {message = 'Changes apply to new runs. Saved runs keep their packs.'}
+        if G.STAGE == G.STAGES.RUN then
+            status.message = active and active[mod.id] and 'Active in this run.' or 'Inactive in this run.'
+        elseif run and not G.MORPHE_CONTENT.compatible(run.GAME) then
+            status.message = 'This save needs a different content pack version.'
+        end
+        local row = line(status.message, 0.32)
+        row.nodes[1].config.ref_table, row.nodes[1].config.ref_value = status, 'message'
+        nodes[#nodes + 1] = row
+    end
     nodes[#nodes + 1] = create_toggle{
-        label = 'Enable', ref_table = values, ref_value = 'enabled', scale = 0.8, w = 5,
+        label = mod.booster and 'New runs' or 'Enable', ref_table = values, ref_value = 'enabled', scale = 0.8, w = 5,
         callback = function()
+            if mod.booster then
+                if not pcall(G.MORPHE_CONTENT.backup) then
+                    values.enabled = not values.enabled
+                    status.message = 'Backup failed. No settings changed.'
+                    return
+                end
+                status.message = 'Backup saved. Changes apply to new runs.'
+            end
             if mod.id == 'lock' and not values.enabled then G.FUNCS.morphe_release_locks() end
             save()
         end
@@ -262,13 +304,13 @@ end
 G.UIDEF.morphe_mods = function()
     local nodes = {}
     for i, mod in ipairs(mods) do
-        if i % 2 == 1 then
+        if mod.booster or i % 2 == 1 then
             nodes[#nodes + 1] = {n = G.UIT.R, config = {align = 'cm', padding = 0.06}, nodes = {}}
         end
         local row = nodes[#nodes].nodes
         row[#row + 1] = UIBox_button{
-            label = {mod.name}, id = mod.id, col = true, scale = 0.43,
-            button = 'morphe_mod_details', minw = 6, minh = 0.86,
+            label = {mod.booster and 'Content pack  /  ' .. mod.name or mod.name}, id = mod.id, col = true, scale = 0.43,
+            button = 'morphe_mod_details', minw = mod.booster and 12 or 6, minh = 0.76,
             colour = enabled(mod.id) and G.C.GREEN or G.C.BLUE
         }
     end

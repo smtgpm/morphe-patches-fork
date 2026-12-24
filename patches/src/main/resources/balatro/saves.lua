@@ -89,6 +89,9 @@ local function decode(blob)
         for _, key in ipairs({'GAME', 'BACK', 'BLIND', 'cardAreas', 'tags'}) do
             assert(type(run[key]) == 'table')
         end
+        if run.GAME.morphe_content then
+            assert(G.MORPHE_CONTENT and G.MORPHE_CONTENT.compatible(run.GAME))
+        end
     end
     return backup
 end
@@ -108,6 +111,14 @@ end
 local function write_verified(path, blob)
     assert(love.filesystem.write(path, blob))
     assert(love.filesystem.read(path) == blob)
+end
+
+local function content_path(slot)
+    return 'morphe-content-' .. slot .. '.bin'
+end
+
+G.FUNCS.morphe_backup_content = function(slot)
+    write_verified(content_path(slot), snapshot())
 end
 
 local function picker(action)
@@ -143,6 +154,11 @@ local function preview(path)
     state.pending = ok and backup or nil
     state.message = not ok and 'Invalid or incompatible backup.'
         or (backup.run and 'Replace progress and the current run?' or 'Replace progress and clear the current run?')
+end
+
+G.FUNCS.morphe_recover_content = function()
+    state.waiting = false
+    preview(content_path(state.slot))
 end
 
 G.FUNCS.morphe_recover = function()
@@ -228,6 +244,9 @@ G.UIDEF.morphe_saves = function()
         button('Import save', 'morphe_import', G.C.GREEN)
         if love.filesystem.getInfo(state.recovery) then
             button('Load previous backup', 'morphe_recover', G.C.ORANGE)
+        end
+        if love.filesystem.getInfo(content_path(slot)) then
+            button('Load pre-pack backup', 'morphe_recover_content', G.C.ORANGE)
         end
         button('Replace profile ' .. slot, 'morphe_restore', G.C.RED, 'morphe_check_import')
     else

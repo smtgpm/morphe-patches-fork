@@ -1,7 +1,7 @@
 # Balatro mods
 
 Open **Settings → Mods** and tap a mod to see its description and controls.
-All 12 mods are disabled by default. You can enable any combination without patching again.
+The 12 individual mods and [Pocket Grove](#pocket-grove) are disabled by default. You can enable any combination without patching again.
 Green means enabled and blue means disabled. Your choices persist between sessions.
 
 | Mod | What it does |
@@ -20,3 +20,25 @@ Green means enabled and blue means disabled. Your choices persist between sessio
 | Easy Mode | Set starting money, hands, discards, Joker slots and consumable slots for new runs. Deck, stake and challenge effects apply afterward. |
 
 Use **Back** from a mod’s settings to return to the catalog. Press **Back** again to return to Options.
+
+## Pocket Grove
+
+In **Settings → Mods → Content pack / Pocket Grove**, turn on **New runs** before starting a game.
+The pack is off by default. It works alongside the 12 individual mods and uses the second booster slot in each shop.
+
+A **Grove Pack** costs $4. Choose one of its two cards.
+
+| Card | Effect |
+|---|---|
+| Mossling | A Joker that adds +4 Mult to each scored hand. |
+| Sun Dew | Use immediately to evolve your leftmost Mossling into **Bloomhorn** for +12 Mult. If you have no Mossling, gain $6 instead. |
+
+Take Mossling first, then pick Sun Dew in a later shop. Evolving keeps the Joker in the same slot with its edition and stickers.
+The pack cards stay out of the regular random pools and collection totals.
+
+A saved run keeps the pack selection it started with. Switching the pack off only affects new runs.
+Keep the content patch installed until you finish a Pocket Grove run. Continuing requires a compatible pack version.
+
+Changing the pack setting creates a backup of the current profile and last checkpoint.
+With **Export and import saves** installed, open **Settings → Saves → Load pre-pack backup** from the main menu to review the latest backup before restoring it.
+Without the Saves tab, the backup is local to the app (`morphe-content-<profile>.jkr`) and has no in-game restore button.
