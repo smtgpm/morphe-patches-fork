@@ -24,6 +24,7 @@ Use **Back** from a mod’s settings to return to the catalog. Press **Back** ag
 ## Pocket Grove
 
 In **Settings → Mods → Content pack / Pocket Grove**, turn on **New runs** before starting a game.
+Tap a card preview to see its effect, type, base price and rarity where applicable. Back returns to the same page. You can inspect cards before enabling the pack.
 The pack is off by default. It works alongside the 12 individual mods and uses the second booster slot in each shop.
 
 A **Grove Pack** costs $4. Choose one of its two cards.

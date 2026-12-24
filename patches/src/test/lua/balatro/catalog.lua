@@ -18,7 +18,12 @@ Card = setmetatable({single_tap = noop}, {
 })
 UIBox_button, create_toggle, create_option_cycle = identity, identity, identity
 create_shop_card_ui, save_run = noop, noop
-function localize(t) return t.key end
+function localize(t)
+    if type(t) == 'string' then return t end
+    if t.nodes then t.nodes[1] = {key = t.key, set = t.set} end
+    return t.key
+end
+function desc_from_rows(rows) return rows[1] end
 function create_card(_, _, _, _, _, _, key) return key end
 function create_card_for_shop() return 'normal' end
 function create_UIBox_buttons()
@@ -161,6 +166,23 @@ options.pocket_grove.enabled = true
 content.start({}, true)
 assert(not G.P_CENTERS.p_morphe_grove)
 F.morphe_mod_details{config = {id = pack.id}}
+local function previews() return detail.nodes[#detail.nodes - 2].nodes end
+for i, card in ipairs(pack.cards) do
+    F.morphe_inspect(previews()[i])
+    local description = detail.nodes[#detail.nodes]
+    assert(description.key == card.key and description.set == (card.choices and 'Other' or card.center.set))
+    F[back.config.button](back)
+    assert(back.config.button == 'morphe_mod_list' and not G.P_CENTERS[card.key])
+end
+pack.cards[5], pack.cards[6] = pack.cards[1], pack.cards[2]
+F.morphe_mod_details{config = {id = pack.id}}
+F.morphe_mod_details{config = previews()[6]}
+F.morphe_inspect(previews()[2])
+F[back.config.button](back)
+assert(#previews() == 2)
+F.morphe_mod_details{config = previews()[1]}
+assert(#previews() == 6)
+pack.cards[5], pack.cards[6] = nil, nil
 local toggle = detail.nodes[#detail.nodes]
 options.pocket_grove.enabled = false
 F.morphe_backup_content = function() error('write failed') end

@@ -210,26 +210,56 @@ local function option_control(option, values)
     }}
 end
 
-local function pack_preview(pack)
+local page_size = 5
+
+local function card_art(card, atlas, width)
+    local sprite = Sprite(0, 0, width, width * atlas.py / atlas.px, atlas, card.center.pos)
+    sprite.states.collide.can = false
+    return {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.O, config = {object = sprite}}}}
+end
+
+local function card_details(card)
+    local center = card.center
+    local pack = G.MORPHE_CONTENT.packs[center.atlas]
+    local rows = {}
+    localize{type = 'descriptions', key = card.key, nodes = rows, vars = {},
+        set = center.set == 'Booster' and 'Other' or center.set}
+    local rarity = ({'k_common', 'k_uncommon', 'k_rare', 'k_legendary'})[center.rarity]
+    local kind = rarity and localize(rarity) .. ' ' .. center.set or center.set
+    return page{
+        line(card.name, 0.55),
+        card_art(card, G.MORPHE_CONTENT.atlas(pack), 2.2),
+        line(kind .. '   $' .. center.cost, 0.36),
+        desc_from_rows(rows)
+    }
+end
+
+local function pack_preview(pack, first)
     local atlas = G.MORPHE_CONTENT.atlas(pack)
     local nodes = {}
-    local width = math.min(1.6, 10 / #pack.cards)
-    for _, card in ipairs(pack.cards) do
-        local sprite = Sprite(0, 0, width, width * atlas.py / atlas.px, atlas, card.center.pos)
-        sprite.states.collide.can = false
-        nodes[#nodes + 1] = {n = G.UIT.C, config = {align = 'cm'}, nodes = {
-            {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.O, config = {object = sprite}}}},
-            line(card.name, 0.3)
+    local function arrow(label, target)
+        nodes[#nodes + 1] = UIBox_button{label = {label}, col = true, minw = 0.7, minh = 1,
+            button = 'morphe_mod_details', id = pack.id, ref_table = {first = target}}
+    end
+    local last = math.min(first + page_size - 1, #pack.cards)
+    if first > 1 then arrow('<', first - page_size) end
+    for i = first, last do
+        local card = pack.cards[i]
+        nodes[#nodes + 1] = {n = G.UIT.C, config = {align = 'cm', button = 'morphe_inspect',
+            hover = true, id = card.key, ref_table = {first = first}}, nodes = {
+            card_art(card, atlas, 1.6), line(card.name, 0.3)
         }}
     end
+    if last < #pack.cards then arrow('>', last + 1) end
     return {n = G.UIT.R, config = {align = 'cm', padding = 0.2}, nodes = nodes}
 end
 
-local function details(mod)
+local function details(view)
+    local mod = view.mod
     local values = settings(mod)
     local nodes = {line(mod.name, 0.55)}
     for _, text in ipairs(mod.description) do nodes[#nodes + 1] = line(text, 0.36) end
-    nodes[#nodes + 1] = mod.booster and pack_preview(mod) or preview(mod.preview)
+    nodes[#nodes + 1] = mod.booster and pack_preview(mod, view.first) or preview(mod.preview)
     local status
     if mod.booster then
         local active = G.GAME and G.GAME.morphe_content
@@ -272,7 +302,7 @@ G.FUNCS.change_tab = function(e)
     local back = menu and menu.morphe_back
     if back then
         back.config.id, back.config.button = 'overlay_menu_back_button', 'options'
-        menu.morphe_back = nil
+        menu.morphe_back, menu.morphe_target = nil, nil
     end
     return change_tab(e)
 end
@@ -287,15 +317,27 @@ G.FUNCS.morphe_mod_list = function()
     show(G.UIDEF.morphe_mods)
 end
 
+local function set_back(button, target)
+    local menu = G.OVERLAY_MENU
+    local back = menu:get_UIE_by_ID('overlay_menu_back_button')
+    -- The normal Back ID pops a controller layer. Details stay within the same overlay.
+    back.config.id, back.config.button = 'morphe_back', button
+    menu.morphe_back, menu.morphe_target = back, target
+end
+
+G.FUNCS.morphe_inspect = function(e)
+    local card = G.MORPHE_CONTENT.cards[e.config.id]
+    local target = {id = card.center.atlas, ref_table = e.config.ref_table}
+    show(card_details, card)
+    set_back('morphe_mod_details', target)
+end
+
 G.FUNCS.morphe_mod_details = function(e)
+    local config = G.OVERLAY_MENU.morphe_target or e.config
     for _, mod in ipairs(mods) do
-        if mod.id == e.config.id then
-            show(details, mod)
-            local menu = G.OVERLAY_MENU
-            local back = menu:get_UIE_by_ID('overlay_menu_back_button')
-            -- The normal Back ID pops a controller layer. Details stay within the same overlay.
-            back.config.id, back.config.button = 'morphe_back', 'morphe_mod_list'
-            menu.morphe_back = back
+        if mod.id == config.id then
+            show(details, {mod = mod, first = config.ref_table and config.ref_table.first or 1})
+            set_back('morphe_mod_list')
             return
         end
     end
