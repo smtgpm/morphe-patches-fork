@@ -5,6 +5,7 @@ import app.morphe.patcher.PatcherConfig
 import app.morphe.patcher.apk.ApkUtils.applyTo
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
+import app.morphe.patches.balatro.layout.modsPatch
 import app.morphe.patches.balatro.layout.unlockPatch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -17,7 +18,7 @@ import kotlin.test.assertTrue
 
 class SaveTransferPatchTest {
     @Test
-    fun `save controls coexist with individual unlocks without changing permissions`(@TempDir workspace: File) {
+    fun `save controls coexist with mods and individual unlocks without changing permissions`(@TempDir workspace: File) {
         val inputs = System.getenv("BALATRO_APKS").orEmpty().split(File.pathSeparator).filter { it.isNotBlank() }
         assumeTrue(inputs.isNotEmpty(), "Set BALATRO_APKS to local Balatro APK paths")
 
@@ -43,7 +44,7 @@ class SaveTransferPatchTest {
                 return names
             }
             Patcher(PatcherConfig(File(path), workspace.resolve("work-$index"), validate = true)).use { patcher ->
-                patcher += setOf(saveTransferPatch, unlockPatch)
+                patcher += setOf(saveTransferPatch, unlockPatch, modsPatch)
                 runBlocking {
                     patcher().collect { result -> result.exception?.let { throw it } }
                 }
@@ -54,6 +55,9 @@ class SaveTransferPatchTest {
                 val ui = apk.getInputStream(apk.getEntry("assets/functions/UI_definitions.lua"))
                     .bufferedReader().use { it.readText() }
                 assertEquals(1, ui.split("label = 'Saves'").size - 1)
+                assertEquals(1, ui.split("label = 'Mods'").size - 1)
+                assertTrue("G.FUNCS.morphe_action_label = function" in ui)
+                assertTrue(apk.getEntry("assets/morphe-last-hand.png").size > 0)
                 assertTrue("G.FUNCS.morphe_export = function" in ui)
                 assertTrue("G.FUNCS.morphe_import = function" in ui)
                 assertTrue("G.FUNCS.morphe_challenge_count()" in ui)
