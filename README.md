@@ -405,6 +405,10 @@ All modifications made by Morphe, along with their dates, can be found in the Gi
 
 <!-- PATCHES_END -->
 
+## Balatro
+
+See the [Balatro mod guide](docs/balatro-mods.md) for all 12 mods and their in-game controls.
+
 ## Contributing
 
 We currently accept pull requests for fixes/improvements to YouTube, YT Music, and Reddit.
