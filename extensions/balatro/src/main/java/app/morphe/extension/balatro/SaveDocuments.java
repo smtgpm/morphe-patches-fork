@@ -42,6 +42,16 @@ public final class SaveDocuments {
             message(activity, "A save transfer is already in progress.");
             return;
         }
+        if ("reload-mods".equals(command)) {
+            // LÖVE on Android cannot initialize its filesystem twice in one process.
+            try {
+                activity.startActivity(Intent.makeRestartActivityTask(activity.getComponentName()));
+                android.os.Process.killProcess(android.os.Process.myPid());
+            } catch (RuntimeException error) {
+                message(activity, "Reopen the game to apply your mods.");
+            }
+            return;
+        }
         try {
             String[] parts = command.split(":", 3);
             if (parts.length != 3 || !parts[1].matches("[123]")) throw new IOException();

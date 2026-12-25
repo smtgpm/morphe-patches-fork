@@ -69,13 +69,25 @@ for _, row in ipairs(G.UIDEF.morphe_mods().nodes) do
             assert(not F.morphe_enabled(button.id))
             assert(back.config.button == 'morphe_mod_list')
             F[back.config.button]()
-            assert(detail.nodes[1].nodes[1].id == 'last_hand')
+            assert(detail.nodes[2].nodes[1].id == 'last_hand')
             assert(back.config.button == 'options' and back.config.id == 'overlay_menu_back_button')
             ids[#ids + 1] = button.id
         end
     end
 end
 assert(#ids == 13)
+local filters = detail.nodes[1].nodes
+local covered = {}
+for i = 2, #filters do
+    F.morphe_filter{config = filters[i]}
+    for _, row in ipairs(detail.nodes) do
+        for _, button in ipairs(row.nodes) do
+            if button.id then covered[button.id] = true end
+        end
+    end
+end
+for _, id in ipairs(ids) do assert(covered[id], id) end
+F.morphe_filter{config = filters[1]}
 F.morphe_mod_details{config = {id = 'easy'}}
 F.change_tab{UIBox = G.OVERLAY_MENU, config = {ref_table = {tab_definition_function = noop}}}
 assert(back.config.button == 'options' and back.config.id == 'overlay_menu_back_button')
@@ -189,3 +201,37 @@ F.morphe_backup_content = function() error('write failed') end
 toggle.callback()
 assert(options.pocket_grove.enabled)
 print('Pocket Grove registration, checkpoint isolation, evolution and backup failure passed')
+
+-- A bundled Pokermon build adds one catalog entry without loading Steamodded yet.
+local files = {['morphe-poke/main.lua'] = true}
+love.filesystem = {
+    getInfo = function(key) return files[key] end,
+    write = function(key) files[key] = true end,
+    remove = function(key) files[key] = nil end
+}
+load_mod('mods')
+local catalog = G.UIDEF.morphe_mods()
+F.morphe_filter{config = catalog.nodes[1].nodes[5]}
+assert(#detail.nodes == 3 and detail.nodes[2].nodes[2].id == 'pokermon')
+F.morphe_mod_details{config = {id = 'pokermon'}}
+local function change(index, value)
+    local control = detail.nodes[#detail.nodes - 3 + index]
+    control.ref_table[control.ref_value] = value
+    control.callback()
+end
+change(0, true)
+assert(G.MORPHE_RELOAD and F.morphe_enabled('pokermon'))
+change(0, false)
+assert(not G.MORPHE_RELOAD and not F.morphe_enabled('pokermon'))
+love.filesystem.write = noop
+change(0, true)
+assert(not options.pokermon.enabled and not G.MORPHE_RELOAD)
+MORPHE_POKE_ACTIVE, pokermon_config = true, {}
+change(1, false)
+change(2, false)
+change(3, true)
+assert(pokermon_config.pokemon_only == false and pokermon_config.hazards_on == false)
+assert(pokermon_config.unlimited_energy)
+F[back.config.button]()
+assert(detail.nodes[2].nodes[2].id == 'pokermon')
+print('Catalog filters, Pokermon switching, failed writes and independent rules passed')

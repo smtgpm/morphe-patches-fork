@@ -72,6 +72,7 @@ local function decode(blob)
     end
     local backup = read(0)
     assert(pos == #blob+1 and type(backup) == 'table')
+    assert((backup.pokermon == true) == (MORPHE_POKE_ACTIVE == true))
     local p, meta, run = backup.profile, backup.meta, backup.run
     assert(type(p) == 'table' and not p.deleted and type(meta) == 'table')
     for key, default in pairs(profile_init_table()) do
@@ -100,6 +101,7 @@ local function snapshot()
     local slot = G.SETTINGS.profile
     local prefix = slot .. '/'
     local blob = encode{
+        pokermon = MORPHE_POKE_ACTIVE or nil,
         profile = G.PROFILES[slot],
         meta = G.FILES[prefix .. 'meta.jkr'],
         run = G.FILES[prefix .. 'save.jkr']
@@ -114,7 +116,7 @@ local function write_verified(path, blob)
 end
 
 local function content_path(slot)
-    return 'morphe-content-' .. slot .. '.bin'
+    return (MORPHE_POKE_ACTIVE and 'morphe-poke-content-' or 'morphe-content-') .. slot .. '.bin'
 end
 
 G.FUNCS.morphe_backup_content = function(slot)
@@ -180,11 +182,13 @@ local function apply(backup)
     local slot = G.SETTINGS.profile
     local prefix = slot .. '/'
     local path = prefix .. 'save.jkr'
+    local folder = (MORPHE_POKE_ACTIVE and 'morphe-poke-profiles/' or '') .. slot
+    local run_path = folder .. '/save.jkr'
     if backup.run then
-        assert(love.filesystem.createDirectory(tostring(slot)))
-        write_verified(path, compress_table_to_string(backup.run))
-    elseif love.filesystem.getInfo(path) then
-        assert(love.filesystem.remove(path))
+        assert(love.filesystem.createDirectory(folder))
+        write_verified(run_path, compress_table_to_string(backup.run))
+    elseif love.filesystem.getInfo(run_path) then
+        assert(love.filesystem.remove(run_path))
     end
     G.ARGS.save_run, G.FILE_HANDLER.run, G.SAVED_GAME = nil, nil, nil
     G.FILES[path] = backup.run
@@ -224,7 +228,7 @@ end
 
 G.UIDEF.morphe_saves = function()
     local slot = G.SETTINGS.profile
-    state = {slot = slot, recovery = 'morphe-previous-' .. slot .. '.bin',
+    state = {slot = slot, recovery = (MORPHE_POKE_ACTIVE and 'morphe-poke-previous-' or 'morphe-previous-') .. slot .. '.bin',
         message = 'Includes progress, unlocks and the last checkpoint.'}
     local rows = {}
     local function label(text, dynamic)

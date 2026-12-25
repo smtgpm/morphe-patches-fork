@@ -3,6 +3,7 @@
 Open **Settings → Mods** and tap a mod to see its description and controls.
 The 12 individual mods and [Pocket Grove](#pocket-grove) are disabled by default. You can enable any combination without patching again.
 Green means enabled and blue means disabled. Your choices persist between sessions.
+Use the filters for quality of life, gameplay, cheats or cards and packs. Back keeps the selected filter.
 
 | Mod | What it does |
 |---|---|
@@ -43,3 +44,10 @@ Keep the content patch installed until you finish a Pocket Grove run. Continuing
 Changing the pack setting creates a backup of the current profile and last checkpoint.
 With **Export and import saves** installed, open **Settings → Saves → Load pre-pack backup** from the main menu to review the latest backup before restoring it.
 Without the Saves tab, the backup is local to the app (`morphe-content-<profile>.jkr`) and has no in-game restore button.
+
+## Pokermon
+
+In a [combined AN1 build](../tools/pokermon/README.md), choose **Cards & packs → Pokermon**.
+You can mix normal Jokers into the pool, include Hazard Jokers and remove the Energy limit independently.
+Back out of Options from the main menu to reload the game. A switch during a run takes effect on the next launch.
+Normal and Pokermon runs have separate profiles. Switch back to resume a run or import its backup.

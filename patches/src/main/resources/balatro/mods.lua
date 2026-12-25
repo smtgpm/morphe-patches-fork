@@ -96,6 +96,19 @@ for _, pack in pairs(G.MORPHE_CONTENT.packs) do packs[#packs + 1] = pack end
 table.sort(packs, function(a, b) return a.id < b.id end)
 for _, pack in ipairs(packs) do mods[#mods + 1] = pack end
 
+local pokermon = love.filesystem and love.filesystem.getInfo('morphe-poke/main.lua')
+local mode_file = 'morphe-pokermon.enabled'
+if pokermon then
+    mods[#mods + 1] = {
+        id = 'pokermon', name = 'Pokermon', description = {
+            'Adds evolving Jokers, consumables, decks and packs.',
+            'Uses separate profiles. Close Options to reload from the menu.',
+            'During a run, changes apply on the next launch.',
+            'Configure generations and rules in Mods on the title screen.'
+        }
+    }
+end
+
 local function settings(mod)
     G.SETTINGS.morphe_mods = G.SETTINGS.morphe_mods or {}
     local values = G.SETTINGS.morphe_mods[mod.id]
@@ -103,6 +116,7 @@ local function settings(mod)
         values = {enabled = false}
         G.SETTINGS.morphe_mods[mod.id] = values
     end
+    if mod.id == 'pokermon' then values.enabled = love.filesystem.getInfo(mode_file) ~= nil end
     for _, option in ipairs(mod.options or {}) do
         if values[option.key] == nil then values[option.key] = option.default end
     end
@@ -110,6 +124,7 @@ local function settings(mod)
 end
 
 local function enabled(id)
+    if id == 'pokermon' then return love.filesystem.getInfo(mode_file) end
     local all = G.SETTINGS and G.SETTINGS.morphe_mods
     local entry = all and all[id]
     return entry and entry.enabled and entry or nil
@@ -254,12 +269,59 @@ local function pack_preview(pack, first)
     return {n = G.UIT.R, config = {align = 'cm', padding = 0.2}, nodes = nodes}
 end
 
+local poke_options = {
+    {key = 'pokemon_only', label = 'Pokermon Jokers only', default = true},
+    {key = 'hazards_on', label = 'Hazard Jokers', default = true},
+    {key = 'unlimited_energy', label = 'Unlimited Energy', default = false}
+}
+
+local function poke_status()
+    if G.MORPHE_RELOAD then
+        return G.STAGE == G.STAGES.RUN and 'Pending until next launch' or 'Reload pending'
+    end
+    return MORPHE_POKE_ACTIVE and 'Active' or 'Inactive'
+end
+
 local function details(view)
     local mod = view.mod
     local values = settings(mod)
     local nodes = {line(mod.name, 0.55)}
     for _, text in ipairs(mod.description) do nodes[#nodes + 1] = line(text, 0.36) end
     nodes[#nodes + 1] = mod.booster and pack_preview(mod, view.first) or preview(mod.preview)
+    if mod.id == 'pokermon' then
+        local state = {message = poke_status()}
+        local row = line(state.message, 0.35)
+        row.nodes[1].config.ref_table, row.nodes[1].config.ref_value = state, 'message'
+        nodes[#nodes + 1] = row
+        nodes[#nodes + 1] = create_toggle{
+            label = 'Enable', ref_table = values, ref_value = 'enabled', scale = 0.8, w = 5,
+            callback = function()
+                local fs = love.filesystem
+                if values.enabled then fs.write(mode_file, '1') else fs.remove(mode_file) end
+                local actual = fs.getInfo(mode_file) ~= nil
+                if actual ~= values.enabled then
+                    state.message = 'Could not save this setting.'
+                    values.enabled = actual
+                    return
+                end
+                G.MORPHE_RELOAD = actual ~= (MORPHE_POKE_ACTIVE == true)
+                state.message = poke_status()
+            end
+        }
+        for _, option in ipairs(poke_options) do
+            local key = option.key
+            if MORPHE_POKE_ACTIVE and pokermon_config then values[key] = pokermon_config[key] end
+            if values[key] == nil then values[key] = option.default end
+            nodes[#nodes + 1] = create_toggle{
+                label = option.label, ref_table = values, ref_value = key, scale = 0.75, w = 5,
+                callback = function()
+                    if MORPHE_POKE_ACTIVE and pokermon_config then pokermon_config[key] = values[key] end
+                    save()
+                end
+            }
+        end
+        return page(nodes)
+    end
     local status
     if mod.booster then
         local active = G.GAME and G.GAME.morphe_content
@@ -343,19 +405,45 @@ G.FUNCS.morphe_mod_details = function(e)
     end
 end
 
+local categories = {
+    {'All'}, {'Quality of life', last_hand = true, scoring = true, cash = true, planets = true,
+        seed = true, clock = true, handy = true},
+    {'Gameplay', lock = true, first_shop = true},
+    {'Cheats', hermit = true, wheel = true, easy = true},
+    {'Cards & packs', pocket_grove = true, pokermon = true}
+}
+
+G.FUNCS.morphe_filter = function(e)
+    G.OVERLAY_MENU.morphe_filter = e.config.ref_table
+    G.FUNCS.morphe_mod_list()
+end
+
 G.UIDEF.morphe_mods = function()
-    local nodes = {}
-    for i, mod in ipairs(mods) do
-        if mod.booster or i % 2 == 1 then
-            nodes[#nodes + 1] = {n = G.UIT.R, config = {align = 'cm', padding = 0.06}, nodes = {}}
-        end
-        local row = nodes[#nodes].nodes
-        row[#row + 1] = UIBox_button{
-            label = {mod.booster and 'Content pack  /  ' .. mod.name or mod.name}, id = mod.id, col = true, scale = 0.43,
-            button = 'morphe_mod_details', minw = mod.booster and 12 or 6, minh = 0.76,
-            colour = enabled(mod.id) and G.C.GREEN or G.C.BLUE
+    local filter = G.OVERLAY_MENU and G.OVERLAY_MENU.morphe_filter or categories[1]
+    local filters = {}
+    for _, category in ipairs(categories) do
+        filters[#filters + 1] = UIBox_button{
+            label = {category[1]}, col = true, scale = 0.31, minw = 2.45, minh = 0.6,
+            button = 'morphe_filter', ref_table = category,
+            colour = category == filter and G.C.ORANGE or G.C.GREY
         }
     end
-    nodes[#nodes + 1] = line('Green = enabled     Blue = disabled', 0.33)
+    local nodes = {{n = G.UIT.R, config = {align = 'cm', padding = 0.04}, nodes = filters}}
+    local count = 0
+    for _, mod in ipairs(mods) do
+        if filter == categories[1] or filter[mod.id] then
+            if count % 2 == 0 then
+                nodes[#nodes + 1] = {n = G.UIT.R, config = {align = 'cm', padding = 0.05}, nodes = {}}
+            end
+            count = count + 1
+            local row = nodes[#nodes].nodes
+            row[#row + 1] = UIBox_button{
+                label = {mod.name}, id = mod.id, col = true, scale = 0.42,
+                button = 'morphe_mod_details', minw = 6, minh = 0.68,
+                colour = enabled(mod.id) and G.C.GREEN or G.C.BLUE
+            }
+        end
+    end
+    nodes[#nodes + 1] = line('Green = enabled     Blue = disabled', 0.32)
     return page(nodes)
 end
