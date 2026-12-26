@@ -2,21 +2,16 @@
 
 ## Settings
 
-Open **Settings → Mods → Cards & packs → Pokermon** in a build that includes the pack.
-Enable it and back out of Options at the main menu. The Android app relaunches automatically.
-During a run the change waits for the next launch. A failed startup returns to the normal catalog on the next launch.
+Open **Mods** on the title screen or **Settings → Mods**, then choose **Cards & packs → Pokermon**.
+Enable the pack and close the menu to reload. During a run the change waits for the next launch.
+A failed startup returns to the normal catalog on the next launch.
+
+Reopen Pokermon to access [all six settings groups and screenshots](../../docs/balatro-mods.md#pokermon).
+The three switches from earlier builds migrate to Pokermon’s own configuration on first load.
 
 The two modes share settings. Each has its own three profiles, collection progress and checkpoints.
 Switch back to resume a run in its original mode. Import backups in the mode where they were made.
 Export important saves before testing.
-
-| Switch | Effect |
-|---|---|
-| Pokermon Jokers only | Turn off to allow ordinary Jokers in the pool too. |
-| Hazard Jokers | Include Pokermon Jokers with the hazard attribute. |
-| Unlimited Energy | Remove the Energy cap. This also affects Energy voucher availability. |
-
-Use the title-screen Mods menu for upstream Pokermon options such as generation selection.
 
 ## Build the combined clone
 
