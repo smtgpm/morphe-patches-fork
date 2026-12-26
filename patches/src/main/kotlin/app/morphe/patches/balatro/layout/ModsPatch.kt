@@ -33,6 +33,31 @@ val modsPatch = patch(
         val settings = "local t = create_UIBox_generic_options({back_func = 'options',contents = {create_tabs("
         val tab = "tabs[#tabs + 1] = {label = 'Mods', tab_definition_function = G.UIDEF.morphe_mods}"
         val definitions = ui.readText()
+            .edit("math.min(max_stake+1, 8)", "G.FUNCS.morphe_stake_limit(max_stake)")
+            .edit(
+                "math.min(max_stake+1, G.viewed_stake)",
+                "math.min(G.FUNCS.morphe_stake_limit(max_stake), G.viewed_stake)"
+            )
+            .edit(
+                "{n=G.UIT.C, config={align = \"cm\", minw = 2.5}, nodes={}}",
+                "G.UIDEF.morphe_stake_button()"
+            )
+            .edit(
+                "      temp_tag_ui,",
+                "      G.UIDEF.morphe_icon(temp_tag_ui, v, 'tags'),"
+            )
+            .edit(
+                "local temp_blind = AnimatedSprite(0,0,1.3,1.3,",
+                "local size = not discovered and G.FUNCS.morphe_enabled('unlocks') and 0.8 or 1.3\n    local temp_blind = AnimatedSprite(0,0,size,size,"
+            )
+            .edit(
+                "{n=G.UIT.O, config={object = temp_blind, focus_with_object = true}}",
+                "G.UIDEF.morphe_icon({n=G.UIT.O, config={object = temp_blind, focus_with_object = true}}, v, 'blinds')"
+            )
+            .edit(
+                "unlocked = G.PROFILES[G.SETTINGS.profile].challenges_unlocked}",
+                "unlocked = G.FUNCS.morphe_challenge_count()}"
+            )
             .edit(
                 "string = localize('k_buffoon_pack')",
                 "string = G.MORPHE_CONTENT.open_pack or localize('k_buffoon_pack')"
@@ -110,6 +135,14 @@ val modsPatch = patch(
         val card = file("card.lua")
         val cards = card.readText()
             .edit(
+                "k ~= 'h_popup' then v:draw()",
+                "k ~= 'h_popup' and k ~= 'morphe_unlock' then v:draw()"
+            )
+            .edit(
+                "add_to_drawhash(self)",
+                "add_to_drawhash(self)\n        if self.children.morphe_unlock then self.children.morphe_unlock:draw() end"
+            )
+            .edit(
                 "G.ASSET_ATLAS[_center.set], self.config.center.pos",
                 "G.ASSET_ATLAS[_center.atlas or _center.set], self.config.center.pos"
             )
@@ -186,7 +219,8 @@ val modsPatch = patch(
 
         val main = file("main.lua")
         val scripts = listOf(
-            "content.lua", "grove_art.lua", "grove.lua", "mods.lua", "gameplay.lua", "fast_forward.lua", "hints.lua"
+            "content.lua", "grove_art.lua", "grove.lua", "mods.lua", "gameplay.lua", "fast_forward.lua",
+            "hints.lua", "unlocks.lua"
         ).joinToString("\n") { name ->
             "do\n" + resource(name).bufferedReader().use { it.readText() } + "\nend"
         }

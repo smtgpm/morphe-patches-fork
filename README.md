@@ -407,7 +407,7 @@ All modifications made by Morphe, along with their dates, can be found in the Gi
 
 ## Balatro
 
-See the [Balatro mod guide](docs/balatro-mods.md) for the 15 individual mods, Pocket Grove and their in-game controls.
+See the [Balatro mod guide](docs/balatro-mods.md) for the 16 individual mods, Pocket Grove and their in-game controls.
 [Pokermon](tools/pokermon/README.md) by InertSteak and contributors uses Steamodded and the Lovely patch format. See the [credits](tools/pokermon/README.md#credits) and local build instructions.
 
 ## Contributing

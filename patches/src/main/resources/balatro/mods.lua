@@ -85,6 +85,11 @@ local mods = {
     }, options = {
         {key = 'sell', label = 'Double-tap to sell', default = false}
     }},
+    {id = 'unlocks', name = 'Unlocks', description = {
+        'Show Unlock buttons on decks, stakes, challenge',
+        'previews and hidden Collection items, including packs.',
+        'Turning this off keeps your saved unlocks.'
+    }},
     {id = 'slots', name = 'Extra Slots', description = {
         'Set starting slots for new runs. Default keeps Easy Mode',
         'or deck defaults. Unlimited grows as you collect cards.'
@@ -413,6 +418,11 @@ local function details(view)
             save()
         end
     }
+    if mod.id == 'unlocks' and not G.FTP_LOCKED then
+        nodes[#nodes + 1] = UIBox_button{label = {'Unlock All'}, button = 'morphe_confirm_unlocks',
+            func = 'morphe_check_unlocks', minw = 4, minh = 0.75}
+        if view.unlocked then nodes[#nodes + 1] = line('All unlocks saved to this profile.', 0.38) end
+    end
     for _, option in ipairs(mod.options or {}) do
         if option.key == 'joker' then
             nodes[#nodes + 1] = line('Selected for new runs: ' .. joker_name(values.joker), 0.35)
@@ -452,6 +462,38 @@ local function set_back(button, target)
     -- The normal Back ID pops a controller layer. Details stay within the same overlay.
     back.config.id, back.config.button = 'morphe_back', button
     menu.morphe_back, menu.morphe_target = back, target
+end
+
+G.FUNCS.morphe_check_unlocks = function(e)
+    local active = enabled('unlocks') and not G.FTP_LOCKED
+    e.config.button = active and 'morphe_confirm_unlocks' or nil
+    e.config.colour = active and G.C.RED or G.C.GREY
+end
+
+G.FUNCS.morphe_confirm_unlocks = function()
+    if not enabled('unlocks') or G.FTP_LOCKED then return end
+    local target = G.PROFILES[G.SETTINGS.profile]
+    show(function()
+        return page{
+            line('Unlock everything?', 0.55),
+            line('Profile: ' .. (target.name or tostring(G.SETTINGS.profile)), 0.4),
+            line('This permanently disables achievements on this profile.', 0.35),
+            line('Turning the mod off cannot undo this change.', 0.35),
+            UIBox_button{label = {'Cancel'}, button = 'morphe_mod_details', minw = 5, minh = 0.8},
+            -- Separate the destructive action from the previous screen's tap position.
+            {n = G.UIT.R, config = {minh = 1.4}, nodes = {}},
+            UIBox_button{label = {'Confirm Unlock All'}, button = 'morphe_apply_unlocks',
+                ref_table = target, colour = G.C.RED, minw = 5, minh = 0.75}
+        }
+    end)
+    set_back('morphe_mod_details', {id = 'unlocks'})
+end
+
+G.FUNCS.morphe_apply_unlocks = function(e)
+    if G.FUNCS.morphe_unlock_all(e.config.ref_table) then
+        G.OVERLAY_MENU.morphe_target.ref_table = {unlocked = true}
+        G.FUNCS.morphe_mod_details(e)
+    end
 end
 
 G.FUNCS.morphe_search = function(e)
@@ -495,7 +537,8 @@ G.FUNCS.morphe_mod_details = function(e)
     for _, mod in ipairs(mods) do
         if mod.id == config.id then
             local state = config.ref_table or {}
-            show(details, {mod = mod, first = state.first or 1, query = state.query or ''})
+            show(details, {mod = mod, first = state.first or 1, query = state.query or '',
+                unlocked = state.unlocked})
             set_back('morphe_mod_list')
             return
         end
@@ -506,7 +549,7 @@ local categories = {
     {'All'}, {'Quality of life', last_hand = true, scoring = true, cash = true, planets = true,
         seed = true, clock = true, handy = true, suits = true, boss = true},
     {'Gameplay', lock = true, first_shop = true},
-    {'Cheats', hermit = true, wheel = true, easy = true, slots = true},
+    {'Cheats', hermit = true, wheel = true, easy = true, slots = true, unlocks = true},
     {'Cards & packs', pocket_grove = true, pokermon = true}
 }
 

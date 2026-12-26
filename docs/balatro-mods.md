@@ -1,7 +1,7 @@
 # Balatro mods
 
 Open **Settings → Mods** and tap a mod to see its description and controls.
-The 15 individual mods and [Pocket Grove](#pocket-grove) are disabled by default. You can enable any combination without patching again.
+The 16 individual mods and [Pocket Grove](#pocket-grove) are disabled by default. You can enable any combination without patching again.
 Green means enabled and blue means disabled. Your choices persist between sessions.
 Use the filters for quality of life, gameplay, cheats or cards and packs. Back keeps the selected filter.
 
@@ -21,6 +21,7 @@ Use the filters for quality of life, gameplay, cheats or cards and packs. Back k
 | Easier Wheel of Fortune | Choose a base chance of 1 in 4, 1 in 3, 1 in 2 or guaranteed success. Probability bonuses still apply. |
 | Handy | Double-tap to buy, use a consumable, select a pack card or highlight matching ranks in your hand. Double-tap selling for owned Jokers has a separate switch. |
 | Easy Mode | Set starting money, hands, discards, Joker slots and consumable slots for new runs. Deck, stake and challenge effects apply afterward. |
+| Unlocks | Reveal individual decks, stakes, challenges and hidden Collection entries including packs. Open a locked challenge first, then tap Unlock. **Unlock All** requires confirmation and permanently disables achievements for the active profile. Turning the mod off hides the buttons and preserves progress. |
 | Extra Slots | Set Joker and consumable slots separately for new runs. Default keeps your normal or Easy Mode setting. Choose up to 100 starting slots or Unlimited. Unlimited adds space as you fill the row, so the counter shows the current capacity. |
 
 Use **Back** from a mod’s settings to return to the catalog. Press **Back** again to return to Options.
@@ -29,7 +30,7 @@ Use **Back** from a mod’s settings to return to the catalog. Press **Back** ag
 
 In **Settings → Mods → Content pack / Pocket Grove**, turn on **New runs** before starting a game.
 Tap a card preview to see its effect, type, base price and rarity where applicable. Back returns to the same page. You can inspect cards before enabling the pack.
-The pack is off by default. It works alongside the 15 individual mods and uses the second booster slot in each shop.
+The pack is off by default. It works alongside the 16 individual mods and uses the second booster slot in each shop.
 
 A **Grove Pack** costs $4. Choose one of its two cards.
 

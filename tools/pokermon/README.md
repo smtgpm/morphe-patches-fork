@@ -26,7 +26,7 @@ The compiler applies the supplied Lovely rules locally. No Linux injector is nee
 
 Start with an offline AN1 1.9 clone patched with the updated **In-game mods** and
 **Export and import saves** patches from the general Morphe branch. The latter provides the
-Android reload bridge. Include **Individual unlock buttons** if desired.
+Android reload bridge. Enable **Settings → Mods → Cheats → Unlocks** for individual unlock buttons.
 Run the following before final APK alignment and signing.
 
 ```sh

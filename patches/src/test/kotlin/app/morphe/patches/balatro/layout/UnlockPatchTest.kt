@@ -21,7 +21,7 @@ class UnlockPatchTest {
         inputs.forEachIndexed { index, path ->
             val output = workspace.resolve("patched-$index.apk")
             Patcher(PatcherConfig(File(path), workspace.resolve("work-$index"), validate = true)).use { patcher ->
-                patcher += setOf(unlockPatch)
+                patcher += setOf(modsPatch)
                 runBlocking {
                     patcher().collect { result -> result.exception?.let { throw it } }
                 }
@@ -45,7 +45,6 @@ class UnlockPatchTest {
                 assertTrue("G.UIDEF.morphe_icon(temp_tag_ui" in ui)
                 assertTrue("v, 'blinds')" in ui)
                 ZipFile(path).use { original ->
-                    assertEquals(original.lua("game.lua"), apk.lua("game.lua"))
                     assertEquals(original.lua("engine/string_packer.lua"), apk.lua("engine/string_packer.lua"))
                 }
             }

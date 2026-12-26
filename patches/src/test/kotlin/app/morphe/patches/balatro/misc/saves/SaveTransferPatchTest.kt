@@ -6,7 +6,6 @@ import app.morphe.patcher.apk.ApkUtils.applyTo
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
 import app.morphe.patches.balatro.layout.modsPatch
-import app.morphe.patches.balatro.layout.unlockPatch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
@@ -44,7 +43,7 @@ class SaveTransferPatchTest {
                 return names
             }
             Patcher(PatcherConfig(File(path), workspace.resolve("work-$index"), validate = true)).use { patcher ->
-                patcher += setOf(saveTransferPatch, unlockPatch, modsPatch)
+                patcher += setOf(saveTransferPatch, modsPatch)
                 runBlocking {
                     patcher().collect { result -> result.exception?.let { throw it } }
                 }

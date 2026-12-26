@@ -2,6 +2,10 @@ local function profile()
     return G.PROFILES[G.SETTINGS.profile]
 end
 
+local function enabled()
+    return not G.FTP_LOCKED and G.FUNCS.morphe_enabled('unlocks')
+end
+
 local function save()
     G:save_progress()
     G.FILE_HANDLER.force = true
@@ -9,7 +13,7 @@ local function save()
 end
 
 local function hidden(item)
-    return not G.FTP_LOCKED and item and not item.demo and not item.wip
+    return enabled() and item and not item.demo and not item.wip
         and (item.unlocked == false or not item.discovered)
 end
 
@@ -28,6 +32,28 @@ local function reveal(item, pool)
     end
     item.discovered = true
     item.alerted = true
+    set_discover_tallies()
+    save()
+    return true
+end
+
+-- Use the profile's native full-unlock flag without recording wins or challenge completions.
+G.FUNCS.morphe_unlock_all = function(target)
+    if not enabled() or target ~= profile() then return false end
+    for _, pool in ipairs({G.P_CENTERS, G.P_BLINDS, G.P_TAGS, G.P_SEALS}) do
+        for _, item in pairs(pool) do
+            if not item.demo and not item.wip then
+                if item.unlocked == false then item.unlocked = true end
+                item.discovered, item.alerted = true, true
+            end
+        end
+    end
+    for i = #G.P_LOCKED, 1, -1 do
+        if G.P_LOCKED[i].unlocked then table.remove(G.P_LOCKED, i) end
+    end
+    target.all_unlocked = true
+    target.challenges_unlocked = #G.CHALLENGES
+    set_profile_progress()
     set_discover_tallies()
     save()
     return true
@@ -68,6 +94,17 @@ G.FUNCS.RUN_SETUP_check_back = refresh_back(G.FUNCS.RUN_SETUP_check_back)
 G.FUNCS.RUN_SETUP_check_back_name = refresh_back(G.FUNCS.RUN_SETUP_check_back_name)
 
 -- A manual stake is specific to one deck. Never insert synthetic wins in deck_usage.
+G.FUNCS.morphe_stake_limit = function(max_stake)
+    local total = #G.P_CENTER_POOLS.Stake
+    local p = profile()
+    if enabled() or p.all_unlocked then return total end
+    local deck = G.GAME.viewed_back.effect.center
+    for i = total, max_stake + 2, -1 do
+        if p.deck_stakes and p.deck_stakes[deck.key .. ':' .. i] then return i end
+    end
+    return math.min(max_stake + 1, total)
+end
+
 local function locked_stake()
     if G.forced_stake or not G.GAME.viewed_back then return end
     if G.FTP_LOCKED or G.SETTINGS.current_setup ~= 'New Run' or profile().all_unlocked then return end
@@ -96,14 +133,14 @@ G.UIDEF.morphe_stake_button = function()
 end
 
 G.FUNCS.morphe_check_stake = function(e)
-    local key = locked_stake()
+    local key = enabled() and locked_stake() or nil
     e.states.visible = key ~= nil
     e.config.button = key and 'morphe_unlock_stake' or nil
     e.config.id = key
 end
 
 G.FUNCS.morphe_unlock_stake = function(e)
-    local key = locked_stake()
+    local key = enabled() and locked_stake() or nil
     if not key or e.config.id ~= key then return end
     local p = profile()
     p.deck_stakes = p.deck_stakes or {}
@@ -124,6 +161,7 @@ local function available(index)
 end
 
 G.FUNCS.morphe_challenge_count = function()
+    if not enabled() and not profile().challenge_progress.unlocked then return profile().challenges_unlocked end
     local count = 0
     for index in ipairs(G.CHALLENGES) do
         if available(index) then count = count + 1 end
@@ -134,7 +172,8 @@ end
 local challenges = G.UIDEF.challenges
 G.UIDEF.challenges = function(from_game_over)
     local box = challenges(from_game_over)
-    if not G.FTP_LOCKED and not profile().challenges_unlocked then
+    if not G.FTP_LOCKED and not profile().challenges_unlocked
+        and (enabled() or next(profile().challenge_progress.unlocked or {})) then
         table.insert(box.nodes, UIBox_button{
             id = from_game_over and 'from_game_over' or nil,
             label = {localize('b_new_challenge')}, button = 'challenge_list', minw = 4, scale = 0.4
@@ -150,7 +189,8 @@ G.UIDEF.challenge_list_page = function(page)
     if G.FTP_LOCKED then return box end
     for row, item in ipairs(box.nodes) do
         local index = (page or 0) * G.CHALLENGE_PAGE_SIZE + row
-        if index > (profile().challenges_unlocked or 0) then
+        if G.CHALLENGES[index] and index > (profile().challenges_unlocked or 0)
+            and (enabled() or available(index)) then
             local open = available(index)
             local name = localize(G.CHALLENGES[index].id, 'challenge_names')
             local original = item.nodes[2].nodes[1].config
@@ -168,7 +208,7 @@ end
 local description = G.UIDEF.challenge_description
 G.UIDEF.challenge_description = function(index, daily, is_row)
     local box = description(index, daily, is_row)
-    if daily or is_row or G.FTP_LOCKED or not G.CHALLENGES[index] or available(index) then return box end
+    if daily or is_row or not enabled() or not G.CHALLENGES[index] or available(index) then return box end
     local action = box.nodes[#box.nodes]
     action.nodes = {UIBox_button{
         id = index, label = {'Unlock'}, button = 'morphe_unlock_challenge',
@@ -181,7 +221,7 @@ G.FUNCS.morphe_unlock_challenge = function(e)
     local index = e.config.id
     local panel = G.OVERLAY_MENU and G.OVERLAY_MENU:get_UIE_by_ID('challenge_area')
     if not panel or panel.config.oid ~= index or panel.config.object ~= e.UIBox then return end
-    if G.FTP_LOCKED or not G.CHALLENGES[index] or available(index) then return end
+    if not enabled() or not G.CHALLENGES[index] or available(index) then return end
     local progress = profile().challenge_progress
     progress.unlocked = progress.unlocked or {}
     progress.unlocked[G.CHALLENGES[index].id] = true

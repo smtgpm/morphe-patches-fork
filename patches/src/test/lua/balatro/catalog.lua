@@ -78,7 +78,7 @@ for _, row in ipairs(G.UIDEF.morphe_mods().nodes) do
         end
     end
 end
-assert(#ids == 16)
+assert(#ids == 17)
 local filters = detail.nodes[1].nodes
 local covered = {}
 for i = 2, #filters do
@@ -308,3 +308,45 @@ column, joker.debuff = nil, true
 Card.draw(joker)
 assert(column == nil)
 print('Extra Slots, rotating suit badges and boss changes passed')
+
+-- Unlock All must be confirmed for the same profile that opened the prompt.
+Game, Back = {}, {}
+load_mod('unlocks')
+local saves = 0
+G.save_progress = function() saves = saves + 1 end
+play_sound, set_profile_progress, set_discover_tallies = noop, noop, noop
+local profile = {name = 'Test', challenge_progress = {completed = {}}}
+G.PROFILES = {[1] = profile, [2] = {}}
+G.SETTINGS.profile = 1
+G.CHALLENGES = {{id = 'one'}, {id = 'two'}}
+local pack = {key = 'pack', set = 'Booster', unlocked = false}
+local demo = {key = 'demo', demo = true, unlocked = false}
+G.P_CENTERS, G.P_LOCKED = {pack = pack, demo = demo}, {pack, demo}
+G.P_SEALS, G.P_BLINDS, G.P_TAGS = {blue = {}}, {boss = {}}, {tag = {}}
+G.P_CENTER_POOLS.Stake = {1, 2, 3}
+G.GAME.viewed_back = {effect = {center = {key = 'deck'}}}
+options.unlocks.enabled = false
+assert(not F.morphe_unlock_all(profile) and saves == 0)
+assert(F.morphe_stake_limit(0) == 1)
+options.unlocks.enabled = true
+assert(F.morphe_stake_limit(0) == 3)
+F.morphe_mod_details{config = {id = 'unlocks'}}
+F.morphe_confirm_unlocks()
+assert(detail.nodes[#detail.nodes].button == 'morphe_apply_unlocks')
+F[back.config.button]()
+assert(not profile.all_unlocked and not pack.unlocked and saves == 0)
+F.morphe_confirm_unlocks()
+local confirm = {config = detail.nodes[#detail.nodes]}
+G.SETTINGS.profile = 2
+F.morphe_apply_unlocks(confirm)
+assert(not G.PROFILES[2].all_unlocked and saves == 0)
+G.SETTINGS.profile = 1
+F.morphe_apply_unlocks(confirm)
+assert(detail.nodes[#detail.nodes].nodes[1].config.text == 'All unlocks saved to this profile.')
+assert(saves == 1 and profile.all_unlocked and pack.unlocked and pack.discovered)
+assert(G.P_SEALS.blue.discovered and G.P_BLINDS.boss.discovered and G.P_TAGS.tag.discovered)
+assert(#G.P_LOCKED == 1 and not demo.unlocked and not demo.discovered)
+options.unlocks.enabled = false
+assert(F.morphe_stake_limit(0) == 3 and F.morphe_challenge_count() == 2)
+assert(not next(profile.challenge_progress.completed))
+print('Unlock confirmation, cancellation, profile isolation and saved access passed')
