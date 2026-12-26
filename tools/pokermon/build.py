@@ -174,6 +174,8 @@ def write_assets(files, mods, dest, game_prefix):
 
 def android_asset(name, data):
     """Adapt desktop initialization, persistence and menu structure to AN1 1.9."""
+    if name == "assets/Mods/Steamodded/config.lua":
+        data = data.replace(b"return {", b"return {\n    vanilla_run_select = true,", 1)
     if name == 'assets/Mods/Steamodded/src/ui.lua':
         data = data.replace(b'menu.nodes[1].nodes[1]', b'menu.nodes[1].nodes[2]')
         anchor = b'    gameMainMenuRef(self, change_context)'

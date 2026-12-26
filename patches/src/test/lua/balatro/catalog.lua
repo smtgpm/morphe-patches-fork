@@ -16,6 +16,8 @@ love = {graphics = {}, timer = {getTime = function() return 1 end}}
 Card = setmetatable({single_tap = noop}, {
     __call = function() return {hard_set_T = noop, load = function(self, data) self.params = data.params end} end
 })
+create_text_input = identity
+G.ASSET_ATLAS.Joker = {px = 71, py = 95}
 UIBox_button, create_toggle, create_option_cycle = identity, identity, identity
 create_shop_card_ui, save_run = noop, noop
 function localize(t)
@@ -58,6 +60,7 @@ load_mod('content')
 load_mod('grove_art')
 load_mod('grove')
 load_mod('mods')
+CardArea = {update = noop}
 load_mod('gameplay')
 
 local ids = {}
@@ -75,7 +78,7 @@ for _, row in ipairs(G.UIDEF.morphe_mods().nodes) do
         end
     end
 end
-assert(#ids == 13)
+assert(#ids == 16)
 local filters = detail.nodes[1].nodes
 local covered = {}
 for i = 2, #filters do
@@ -92,6 +95,24 @@ F.morphe_mod_details{config = {id = 'easy'}}
 F.change_tab{UIBox = G.OVERLAY_MENU, config = {ref_table = {tab_definition_function = noop}}}
 assert(back.config.button == 'options' and back.config.id == 'overlay_menu_back_button')
 local options = G.SETTINGS.morphe_mods
+-- Paging and searching never change the selected Joker.
+local pool = G.P_CENTER_POOLS.Joker
+for i = 2, 6 do
+    local center = {key = 'test_' .. i, unlocked = true}
+    G.P_CENTERS[center.key], pool[i] = center, center
+end
+F.morphe_mod_details{config = {id = 'first_shop'}}
+local row = detail.nodes[#detail.nodes - 2].nodes
+assert(#row == 6 and row[1].config.id == 'j_joker')
+F.morphe_mod_details{config = row[6]}
+assert(detail.nodes[#detail.nodes - 2].nodes[2].config.id == 'test_6')
+F.morphe_search{config = {ref_table = {query = 'TEST_3'}}}
+row = detail.nodes[#detail.nodes - 2].nodes
+assert(#row == 1 and row[1].config.id == 'test_3' and options.first_shop.joker == 'j_joker')
+F.morphe_search{config = {ref_table = {query = '['}}}
+assert(detail.nodes[#detail.nodes - 1].nodes[1].nodes[1].config.text == 'No matching Jokers')
+F[back.config.button]()
+for i = 2, 6 do G.P_CENTERS[pool[i].key], pool[i] = nil, nil end
 options.easy.dollars = 100
 for mask = 0, 2 ^ #ids - 1 do
     for i, id in ipairs(ids) do options[id].enabled = math.floor(mask / 2 ^ (i - 1)) % 2 == 1 end
@@ -235,3 +256,55 @@ assert(pokermon_config.unlimited_energy)
 F[back.config.button]()
 assert(detail.nodes[2].nodes[2].id == 'pokermon')
 print('Catalog filters, Pokermon switching, failed writes and independent rules passed')
+
+options.slots.enabled = true
+options.slots.joker_slots, options.slots.consumable_slots = 'Unlimited', 25
+G.GAME = {starting_params = {}, current_round = {ancient_card = {suit = 'Hearts'}}}
+F.morphe_start(G.GAME)
+assert(G.GAME.starting_params.consumable_slots == 25)
+options.slots.enabled = false
+G.jokers = {cards = {}, config = {card_limit = 5}}
+G.consumeables = {cards = {}, config = {card_limit = 25}}
+for i = 1, 150 do
+    CardArea.update(G.jokers, 0)
+    assert(G.jokers.config.card_limit > #G.jokers.cards)
+    G.jokers.cards[i] = true
+end
+CardArea.update(G.consumeables, 0)
+assert(G.consumeables.config.card_limit == 25)
+
+local now, labels, column = 0, 0
+started, Card.draw, love.draw, prep_draw = true, noop, noop, noop
+love.timer.getTime = function() return now end
+love.graphics = setmetatable({
+    getDimensions = function() return 800, 360 end,
+    newQuad = function(x) return x end,
+    draw = function(_, quad) column = quad end,
+    print = function() labels = labels + 1 end
+}, {__index = function() return noop end})
+G.LANG = {font = {FONT = {getHeight = function() return 12 end, getWidth = function() return 80 end}}}
+G.ASSET_ATLAS.ui_1 = {px = 18, py = 18, image = love.graphics}
+G.STAGE, G.STATES.BLIND_SELECT, G.STATE = G.STAGES.RUN, 5, 5
+G.P_BLINDS = {a = {}, b = {}}
+G.GAME.round_resets = {ante = 1, blind_choices = {Boss = 'a'}}
+options.boss.enabled, options.suits.enabled = true, true
+load_mod('hints')
+love.draw()
+assert(labels == 2)
+now = 5
+love.draw()
+assert(labels == 2)
+G.GAME.round_resets.blind_choices.Boss = 'b'
+love.draw()
+assert(labels == 4)
+local joker = {area = G.jokers, states = {visible = true}, sprite_facing = 'front',
+    config = {center = {key = 'j_ancient'}}, ability = {}, VT = {w = 1, h = 2}}
+Card.draw(joker)
+assert(column == 0)
+G.GAME.current_round.ancient_card.suit = 'Spades'
+Card.draw(joker)
+assert(column == 54)
+column, joker.debuff = nil, true
+Card.draw(joker)
+assert(column == nil)
+print('Extra Slots, rotating suit badges and boss changes passed')

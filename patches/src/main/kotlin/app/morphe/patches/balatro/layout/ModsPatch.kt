@@ -186,7 +186,7 @@ val modsPatch = patch(
 
         val main = file("main.lua")
         val scripts = listOf(
-            "content.lua", "grove_art.lua", "grove.lua", "mods.lua", "gameplay.lua", "fast_forward.lua"
+            "content.lua", "grove_art.lua", "grove.lua", "mods.lua", "gameplay.lua", "fast_forward.lua", "hints.lua"
         ).joinToString("\n") { name ->
             "do\n" + resource(name).bufferedReader().use { it.readText() } + "\nend"
         }

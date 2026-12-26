@@ -16,6 +16,7 @@ local function jokers()
 end
 
 local function joker_name(key)
+    if not G.P_CENTERS[key] then return 'Unavailable' end
     return localize{type = 'name_text', set = 'Joker', key = key}
 end
 
@@ -35,6 +36,12 @@ local last_hand = {
 }
 local mods = {
     last_hand,
+    {id = 'suits', name = 'Joker Suit Badges', description = {
+        'Shows the current suit on single-suit Jokers.'
+    }},
+    {id = 'boss', name = 'Boss Blind Reminder', description = {
+        'Shows each new boss and its power at blind selection.'
+    }},
     {id = 'scoring', name = 'Fast-forward scoring', description = {
         'Tap the blue arrows during scoring to finish the hand faster.',
         'The game still calculates every card and Joker effect.'
@@ -52,10 +59,9 @@ local mods = {
         'Show local time in the top right during a run.'
     }},
     {id = 'first_shop', name = 'Choose First Shop Joker', description = {
-        'Choose an unlocked Joker for the first shop of a new run.',
-        'Tutorial shops and banned cards keep their usual rules.'
+        'Tap a Joker to inspect it before choosing.'
     }, options = {
-        {key = 'joker', default = 'j_joker', choices = jokers, format = joker_name}
+        {key = 'joker', default = 'j_joker', label = 'Joker'}
     }},
     {id = 'lock', name = 'Lock the Deal', description = {
         'Tap a price in the main shop row to lock or release a card.',
@@ -78,6 +84,15 @@ local mods = {
         'Optional quick selling applies only to owned Jokers.'
     }, options = {
         {key = 'sell', label = 'Double-tap to sell', default = false}
+    }},
+    {id = 'slots', name = 'Extra Slots', description = {
+        'Set starting slots for new runs. Default keeps Easy Mode',
+        'or deck defaults. Unlimited grows as you collect cards.'
+    }, options = {
+        {key = 'joker_slots', label = 'Jokers', default = 'Default',
+            choices = {'Default', 5, 6, 7, 8, 9, 10, 15, 20, 25, 50, 100, 'Unlimited'}},
+        {key = 'consumable_slots', label = 'Consumables', default = 'Default',
+            choices = {'Default', 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 50, 100, 'Unlimited'}}
     }},
     {id = 'easy', name = 'Easy Mode', description = {
         'Base values for new runs, before deck and stake effects.'
@@ -233,6 +248,53 @@ local function card_art(card, atlas, width)
     return {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.O, config = {object = sprite}}}}
 end
 
+local function joker_picker(view)
+    local matches = {}
+    local query = view.query:lower()
+    for _, key in ipairs(jokers()) do
+        if query == '' or joker_name(key):lower():find(query, 1, true) then
+            matches[#matches + 1] = key
+        end
+    end
+    local function target(first)
+        return {first = first, query = view.query}
+    end
+    local search = {n = G.UIT.R, config = {align = 'cm', padding = 0.1}, nodes = {
+        UIBox_button{label = {'Search'}, col = true, minw = 2, minh = 0.65,
+            button = 'morphe_search', ref_table = view},
+        create_text_input{w = 5, max_length = 20, prompt_text = 'Joker name', ref_table = view,
+            ref_value = 'query', extended_corpus = true, keyboard_offset = -1.6}
+    }}
+    local nodes = {}
+    if #matches == 0 then
+        return {{n = G.UIT.R, config = {align = 'cm', minh = 2.8},
+            nodes = {line('No matching Jokers', 0.4)}}, search}
+    end
+    local first = view.first
+    local row = {}
+    local function arrow(label, index)
+        row[#row + 1] = UIBox_button{label = {label}, col = true, minw = 0.7, minh = 1,
+            button = 'morphe_mod_details', id = 'first_shop', ref_table = target(index)}
+    end
+    if first > 1 then arrow('<', first - page_size) end
+    for i = first, math.min(first + page_size - 1, #matches) do
+        local key = matches[i]
+        local center = G.P_CENTERS[key]
+        local atlas = G.ASSET_ATLAS[center.atlas or 'Joker'] or G.ASSET_ATLAS.Joker
+        row[#row + 1] = {n = G.UIT.C, config = {align = 'cm', button = 'morphe_joker_info',
+            hover = true, id = key, ref_table = {id = 'first_shop', ref_table = target(first)}}, nodes = {
+                card_art({center = center}, atlas, 1.65)
+            }}
+    end
+    if first + page_size <= #matches then arrow('>', first + page_size) end
+    nodes[#nodes + 1] = {n = G.UIT.R, config = {align = 'cm', padding = 0.1}, nodes = row}
+    nodes[#nodes + 1] = line('Page ' .. math.ceil(first / page_size)
+        .. ' / ' .. math.ceil(#matches / page_size), 0.32)
+    -- Draw the keyboard after the card sprites so they cannot cover its keys.
+    nodes[#nodes + 1] = search
+    return nodes
+end
+
 local function card_details(card)
     local center = card.center
     local pack = G.MORPHE_CONTENT.packs[center.atlas]
@@ -352,7 +414,12 @@ local function details(view)
         end
     }
     for _, option in ipairs(mod.options or {}) do
-        nodes[#nodes + 1] = option_control(option, values)
+        if option.key == 'joker' then
+            nodes[#nodes + 1] = line('Selected for new runs: ' .. joker_name(values.joker), 0.35)
+            for _, row in ipairs(joker_picker(view)) do nodes[#nodes + 1] = row end
+        else
+            nodes[#nodes + 1] = option_control(option, values)
+        end
     end
     return page(nodes)
 end
@@ -387,6 +454,35 @@ local function set_back(button, target)
     menu.morphe_back, menu.morphe_target = back, target
 end
 
+G.FUNCS.morphe_search = function(e)
+    G.FUNCS.morphe_mod_details{config = {id = 'first_shop', ref_table = {query = e.config.ref_table.query}}}
+end
+
+G.FUNCS.morphe_joker_info = function(e)
+    local key = e.config.id
+    local center = G.P_CENTERS[key]
+    local target = e.config.ref_table
+    show(function()
+        local card = Card(0, 0, G.CARD_W, G.CARD_H, G.P_CARDS.empty, center,
+            {bypass_discovery_center = true, bypass_discovery_ui = true})
+        local ability = card:generate_UIBox_ability_table()
+        card:remove()
+        return page{
+            line(joker_name(key), 0.5),
+            card_art({center = center}, G.ASSET_ATLAS[center.atlas or 'Joker'] or G.ASSET_ATLAS.Joker, 1.7),
+            desc_from_rows(ability.main),
+            UIBox_button{label = {'Choose'}, button = 'morphe_choose_joker', id = key, minw = 4, minh = 0.7}
+        }
+    end)
+    set_back('morphe_mod_details', target)
+end
+
+G.FUNCS.morphe_choose_joker = function(e)
+    G.SETTINGS.morphe_mods.first_shop.joker = e.config.id
+    save()
+    G.FUNCS.morphe_mod_details(e)
+end
+
 G.FUNCS.morphe_inspect = function(e)
     local card = G.MORPHE_CONTENT.cards[e.config.id]
     local target = {id = card.center.atlas, ref_table = e.config.ref_table}
@@ -398,7 +494,8 @@ G.FUNCS.morphe_mod_details = function(e)
     local config = G.OVERLAY_MENU.morphe_target or e.config
     for _, mod in ipairs(mods) do
         if mod.id == config.id then
-            show(details, {mod = mod, first = config.ref_table and config.ref_table.first or 1})
+            local state = config.ref_table or {}
+            show(details, {mod = mod, first = state.first or 1, query = state.query or ''})
             set_back('morphe_mod_list')
             return
         end
@@ -407,9 +504,9 @@ end
 
 local categories = {
     {'All'}, {'Quality of life', last_hand = true, scoring = true, cash = true, planets = true,
-        seed = true, clock = true, handy = true},
+        seed = true, clock = true, handy = true, suits = true, boss = true},
     {'Gameplay', lock = true, first_shop = true},
-    {'Cheats', hermit = true, wheel = true, easy = true},
+    {'Cheats', hermit = true, wheel = true, easy = true, slots = true},
     {'Cards & packs', pocket_grove = true, pokermon = true}
 }
 
@@ -439,7 +536,7 @@ G.UIDEF.morphe_mods = function()
             local row = nodes[#nodes].nodes
             row[#row + 1] = UIBox_button{
                 label = {mod.name}, id = mod.id, col = true, scale = 0.42,
-                button = 'morphe_mod_details', minw = 6, minh = 0.68,
+                button = 'morphe_mod_details', minw = 6, minh = 0.53,
                 colour = enabled(mod.id) and G.C.GREEN or G.C.BLUE
             }
         end
