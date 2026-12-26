@@ -178,6 +178,7 @@ def android_asset(name, data):
         data = data.replace(b"return {", b"return {\n    vanilla_run_select = true,", 1)
     if name == 'assets/Mods/Steamodded/src/ui.lua':
         data = data.replace(b'menu.nodes[1].nodes[1]', b'menu.nodes[1].nodes[2]')
+        data = data.replace(b'button = "mods_button",', b'button = "morphe_open_mods",', 1)
         anchor = b'    gameMainMenuRef(self, change_context)'
         data = data.replace(anchor, anchor + b'\n    if not G.title_top then return end\n    love.filesystem.remove("morphe-pokermon.loading")')
     if name == 'assets/Mods/Steamodded/src/utils.lua':
@@ -195,13 +196,30 @@ def android_asset(name, data):
         data = data.replace(b'love.platform.saveGameFile(_file, compress_table_to_string(_contents))',
                             b'assert(love.mod_filesystem.write(_file, compress_table_to_string(_contents)))\n'
                             b'    save_callback(_file, FOS.Success)')
+    if name == 'assets/Mods/Pokermon/pokeui.lua':
+        data = data.replace(b'card.poke_change_sprite = true',
+                            b'card.poke_change_sprite = true\n          card.single_tap = G.FUNCS.pokemon_toggle_sprite')
+        data = data.replace(b"localize('poke_settings_pokemon_sprites_right_click_to_change')",
+                            b"'Tap to change'")
+        # Leave Collection and Steamodded navigation intact outside the catalog.
+        back = b'G.ACTIVE_MOD_UI and "openModUI_"..G.ACTIVE_MOD_UI.id or '
+        route = b"G.OVERLAY_MENU and G.OVERLAY_MENU.morphe_poke and 'morphe_poke_back' or "
+        data = data.replace(back + b"'your_collection'", route + back + b"'your_collection'")
+        marker = b'G.FUNCS.pokermon_individual_sprites = function(e)'
+        head, sep, tail = data.partition(marker)
+        data = head + sep + tail.replace(back, route + back, 1)
     if name == 'assets/Mods/Pokermon/pokermon.lua':
         anchor = b'pokermon_config = SMODS.current_mod.config'
         data = data.replace(anchor, anchor + b"""
 local choices = G.SETTINGS.morphe_mods and G.SETTINGS.morphe_mods.pokermon
-if choices then
+-- Migrate the former catalog switches once. Pokermon owns the settings from now on.
+if choices and (choices.pokemon_only ~= nil or choices.hazards_on ~= nil or choices.unlimited_energy ~= nil) then
     for _, key in ipairs{'pokemon_only', 'hazards_on', 'unlimited_energy'} do
         if choices[key] ~= nil then pokermon_config[key] = choices[key] end
+    end
+    if SMODS.save_mod_config(SMODS.current_mod) then
+        choices.pokemon_only, choices.hazards_on, choices.unlimited_energy = nil, nil, nil
+        G:save_settings()
     end
 end
 """, 1)

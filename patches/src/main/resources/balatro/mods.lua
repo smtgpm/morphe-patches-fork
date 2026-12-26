@@ -122,9 +122,7 @@ if pokermon then
     mods[#mods + 1] = {
         id = 'pokermon', name = 'Pokermon', description = {
             'Adds evolving Jokers, consumables, decks and packs.',
-            'Uses separate profiles. Close Options to reload from the menu.',
-            'During a run, changes apply on the next launch.',
-            'Configure generations and rules in Mods on the title screen.'
+            'Separate profiles. Close the menu to switch modes.'
         }
     }
 end
@@ -336,11 +334,91 @@ local function pack_preview(pack, first)
     return {n = G.UIT.R, config = {align = 'cm', padding = 0.2}, nodes = nodes}
 end
 
-local poke_options = {
-    {key = 'pokemon_only', label = 'Pokermon Jokers only', default = true},
-    {key = 'hazards_on', label = 'Hazard Jokers', default = true},
-    {key = 'unlimited_energy', label = 'Unlimited Energy', default = false}
+-- Both entry points use the same Settings tab. Keep the title shortcut's Back destination.
+local function open_catalog(shortcut)
+    G.SETTINGS.paused = true
+    G.FUNCS.overlay_menu{definition = create_UIBox_settings(true)}
+    local menu = G.OVERLAY_MENU
+    menu.morphe_shortcut = shortcut
+    if shortcut then
+        menu:get_UIE_by_ID('overlay_menu_back_button').config.button = 'exit_overlay_menu'
+    end
+end
+
+G.FUNCS.morphe_open_mods = function()
+    open_catalog(true)
+end
+
+-- Steamodded supplies its own title button when Pokermon is loaded.
+if not MORPHE_POKE_ACTIVE and create_UIBox_main_menu_buttons then
+    local main_menu = create_UIBox_main_menu_buttons
+    function create_UIBox_main_menu_buttons(...)
+        local menu = main_menu(...)
+        local row = menu.nodes[1].nodes[2]
+        row.nodes[#row.nodes + 1] = UIBox_button{id = 'mods_button', button = 'morphe_open_mods',
+            label = {'Mods'}, colour = G.C.BOOSTER, minw = 1.85, minh = 1.55, col = true, scale = 0.54}
+        return menu
+    end
+end
+
+local groups = {
+    {'Joker Pool', 'joker_pool'}, {'Energy', 'energy'}, {'Interface', 'misc_no_restart'},
+    {'Content', 'content'}, {'Visuals', 'visual'}, {'Discovery', 'misc_restart'}
 }
+
+local function poke_controls(nodes)
+    if not MORPHE_POKE_ACTIVE then
+        nodes[#nodes + 1] = line('Enable and reload to open all Pokermon settings.', 0.35)
+        return
+    end
+    for i, group in ipairs(groups) do
+        if i == 1 or i == 4 then
+            nodes[#nodes + 1] = line(localize(i == 1 and 'poke_settings_header_norequired'
+                or 'poke_settings_header_required'), 0.35)
+            nodes[#nodes + 1] = {n = G.UIT.R, config = {align = 'cm', padding = 0.08}, nodes = {}}
+        end
+        local row = nodes[#nodes].nodes
+        row[#row + 1] = UIBox_button{label = {group[1]}, col = true, minw = 3.6, minh = 0.75,
+            scale = 0.38, button = 'morphe_poke_group', ref_table = group}
+    end
+    nodes[#nodes + 1] = UIBox_button{label = {'Steamodded & credits'}, button = 'mods_button',
+        minw = 5, minh = 0.6, scale = 0.32, colour = G.C.GREY}
+end
+
+-- Pokermon builds its own overlays, including tooltips, callbacks and individual sprite choices.
+local poke_origin
+local initial = {}
+local function restart_settings()
+    local config = SMODS.Mods.Pokermon.config
+    local changed = false
+    for _, key in ipairs({'pokemon_legacy', 'pokemon_aprilfools', 'pokemon_splash', 'pokemon_title',
+        'pokemon_altart', 'poke_enable_animations', 'pokemon_spritesheet_id', 'pokemon_discovery'}) do
+        if initial[key] == nil then initial[key] = config[key] end
+        if initial[key] ~= config[key] then changed = true end
+    end
+    return changed
+end
+
+G.FUNCS.morphe_poke_group = function(e)
+    local menu = G.OVERLAY_MENU
+    restart_settings()
+    menu.morphe_poke = true
+    poke_origin = {shortcut = menu.morphe_shortcut, filter = menu.morphe_filter}
+    G.FUNCS['pokermon_' .. e.config.ref_table[2]](e)
+    G.OVERLAY_MENU.morphe_poke = true
+end
+
+G.FUNCS.morphe_poke_back = function()
+    if not SMODS.save_mod_config(SMODS.Mods.Pokermon) then
+        poke_origin.error = true
+    else
+        G.MORPHE_RELOAD = not enabled('pokermon') or restart_settings()
+    end
+    open_catalog(poke_origin.shortcut)
+    G.OVERLAY_MENU.morphe_filter = poke_origin.filter
+    G.FUNCS.morphe_mod_details{config = {id = 'pokermon', ref_table = poke_origin}}
+    poke_origin = nil
+end
 
 local function poke_status()
     if G.MORPHE_RELOAD then
@@ -356,7 +434,7 @@ local function details(view)
     for _, text in ipairs(mod.description) do nodes[#nodes + 1] = line(text, 0.36) end
     nodes[#nodes + 1] = mod.booster and pack_preview(mod, view.first) or preview(mod.preview)
     if mod.id == 'pokermon' then
-        local state = {message = poke_status()}
+        local state = {message = view.error and 'Could not save Pokermon settings.' or poke_status()}
         local row = line(state.message, 0.35)
         row.nodes[1].config.ref_table, row.nodes[1].config.ref_value = state, 'message'
         nodes[#nodes + 1] = row
@@ -371,22 +449,11 @@ local function details(view)
                     values.enabled = actual
                     return
                 end
-                G.MORPHE_RELOAD = actual ~= (MORPHE_POKE_ACTIVE == true)
+                G.MORPHE_RELOAD = actual ~= (MORPHE_POKE_ACTIVE == true) or (actual and restart_settings())
                 state.message = poke_status()
             end
         }
-        for _, option in ipairs(poke_options) do
-            local key = option.key
-            if MORPHE_POKE_ACTIVE and pokermon_config then values[key] = pokermon_config[key] end
-            if values[key] == nil then values[key] = option.default end
-            nodes[#nodes + 1] = create_toggle{
-                label = option.label, ref_table = values, ref_value = key, scale = 0.75, w = 5,
-                callback = function()
-                    if MORPHE_POKE_ACTIVE and pokermon_config then pokermon_config[key] = values[key] end
-                    save()
-                end
-            }
-        end
+        poke_controls(nodes)
         return page(nodes)
     end
     local status
@@ -440,7 +507,8 @@ G.FUNCS.change_tab = function(e)
     local menu = e and e.UIBox
     local back = menu and menu.morphe_back
     if back then
-        back.config.id, back.config.button = 'overlay_menu_back_button', 'options'
+        back.config.id = 'overlay_menu_back_button'
+        back.config.button = menu.morphe_shortcut and 'exit_overlay_menu' or 'options'
         menu.morphe_back, menu.morphe_target = nil, nil
     end
     return change_tab(e)
@@ -538,7 +606,7 @@ G.FUNCS.morphe_mod_details = function(e)
         if mod.id == config.id then
             local state = config.ref_table or {}
             show(details, {mod = mod, first = state.first or 1, query = state.query or '',
-                unlocked = state.unlocked})
+                unlocked = state.unlocked, error = state.error})
             set_back('morphe_mod_list')
             return
         end

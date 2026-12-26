@@ -19,6 +19,20 @@ class CompilerTest(unittest.TestCase):
     def test_steamodded_target(self):
         self.assertEqual(target_path('=[SMODS _ "src/utils.lua"]'), 'Mods/Steamodded/src/utils.lua')
 
+    def test_title_shortcut_preserves_steamodded_back(self):
+        source = b'back_func = "mods_button", button = "mods_button",'
+        result = android_asset('assets/Mods/Steamodded/src/ui.lua', source)
+        self.assertIn(b'back_func = "mods_button"', result)
+        self.assertIn(b'button = "morphe_open_mods"', result)
+
+    def test_pokermon_back_routes_only_catalog_and_sprite_pages(self):
+        back = b'G.ACTIVE_MOD_UI and "openModUI_"..G.ACTIVE_MOD_UI.id or '
+        source = (back + b"'your_collection'" + back + b"'exit_overlay_menu'"
+                  + b'G.FUNCS.pokermon_individual_sprites = function(e)' + back + b"'exit_overlay_menu'")
+        result = android_asset('assets/Mods/Pokermon/pokeui.lua', source)
+        self.assertEqual(result.count(b'morphe_poke_back'), 2)
+        self.assertEqual(result.count(back), 3)
+
     def test_loader_runs_after_sprite_initialization(self):
         call = b'require "SMODS.preflight.loader".initSteamodded()'
         anchor = b'G.STAGE_OBJECT_INTERRUPT = false'

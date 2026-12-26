@@ -235,27 +235,31 @@ local catalog = G.UIDEF.morphe_mods()
 F.morphe_filter{config = catalog.nodes[1].nodes[5]}
 assert(#detail.nodes == 3 and detail.nodes[2].nodes[2].id == 'pokermon')
 F.morphe_mod_details{config = {id = 'pokermon'}}
-local function change(index, value)
-    local control = detail.nodes[#detail.nodes - 3 + index]
+local function switch(value)
+    local control = detail.nodes[#detail.nodes - 1]
     control.ref_table[control.ref_value] = value
     control.callback()
 end
-change(0, true)
+switch(true)
 assert(G.MORPHE_RELOAD and F.morphe_enabled('pokermon'))
-change(0, false)
+switch(false)
 assert(not G.MORPHE_RELOAD and not F.morphe_enabled('pokermon'))
 love.filesystem.write = noop
-change(0, true)
+switch(true)
 assert(not options.pokermon.enabled and not G.MORPHE_RELOAD)
-MORPHE_POKE_ACTIVE, pokermon_config = true, {}
-change(1, false)
-change(2, false)
-change(3, true)
-assert(pokermon_config.pokemon_only == false and pokermon_config.hazards_on == false)
-assert(pokermon_config.unlimited_energy)
+MORPHE_POKE_ACTIVE = true
+F.morphe_mod_details{config = {id = 'pokermon'}}
+local groups = {}
+for _, node in ipairs(detail.nodes) do
+    for _, button in ipairs(node.nodes or {}) do
+        if button.button == 'morphe_poke_group' then groups[button.ref_table[2]] = true end
+    end
+end
+assert(groups.energy and groups.joker_pool and groups.misc_no_restart)
+assert(groups.content and groups.visual and groups.misc_restart)
 F[back.config.button]()
 assert(detail.nodes[2].nodes[2].id == 'pokermon')
-print('Catalog filters, Pokermon switching, failed writes and independent rules passed')
+print('Catalog filters, Pokermon switching, failed writes and native settings groups passed')
 
 options.slots.enabled = true
 options.slots.joker_slots, options.slots.consumable_slots = 'Unlimited', 25
